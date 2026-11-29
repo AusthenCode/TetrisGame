@@ -1,6 +1,11 @@
+import math
 import pygame
 import random
 from game_state import GameState, MAX_LEVEL, LINES_PER_LEVEL
+from high_score import HighScore
+
+# The best score is saved here (this file is in .gitignore).
+HIGH_SCORE_FILE = "Tetris/high_score.txt"
 
 # Sound setup: inside try/except so a missing or broken audio device
 # never crashes the game. Small, quiet effects only.
@@ -44,6 +49,8 @@ Colors = [
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
 GRAY = (128, 128, 128)
+GOLD = (255, 200, 60)
+DARK_GOLD = (120, 80, 10)
 RAINBOW = (
     (255, 0, 0),
     (255, 127, 0),
@@ -308,6 +315,79 @@ def draw_next_piece(screen, image, color, left, top, zoom):
     figure_y = box.y + padding - min_row * zoom
     draw_figure(screen, image, figure_x, figure_y, 0, 0, zoom, color)
 
+def draw_3d_text(screen, text, font, color, shadow_color, center, depth=4):
+    # Draw the text a few times, each one moved down-right,
+    # so the letters look thick like 3D.
+    for step in range(depth, 0, -1):
+        layer = font.render(text, True, shadow_color)
+        screen.blit(layer, layer.get_rect(center=(center[0] + step, center[1] + step)))
+    face = font.render(text, True, color)
+    screen.blit(face, face.get_rect(center=center))
+
+def draw_3d_panel(screen, rect, border_color):
+    # Dark shadow under the panel so it looks raised off the screen.
+    pygame.draw.rect(screen, (8, 8, 8), rect.move(6, 6), border_radius=12)
+    # Fill: lighter at the top, darker at the bottom.
+    panel = pygame.Surface(rect.size, pygame.SRCALPHA)
+    for i in range(rect.height):
+        shade = 70 - 45 * i // rect.height
+        pygame.draw.line(panel, (shade, shade, shade + 12, 255), (0, i), (rect.width, i))
+    # Cut the corners round.
+    corners = pygame.Surface(rect.size, pygame.SRCALPHA)
+    pygame.draw.rect(corners, (255, 255, 255, 255), corners.get_rect(), border_radius=12)
+    panel.blit(corners, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+    screen.blit(panel, rect)
+    # Light line on top (like light hitting the edge) and a colored border.
+    pygame.draw.line(screen, (150, 150, 160), (rect.left + 12, rect.top + 2), (rect.right - 12, rect.top + 2), 2)
+    pygame.draw.rect(screen, border_color, rect, 3, border_radius=12)
+
+def draw_trophy(screen, center):
+    x, y = center
+    pygame.draw.polygon(screen, GOLD, [(x - 13, y - 14), (x + 13, y - 14), (x + 8, y + 2), (x - 8, y + 2)])
+    pygame.draw.circle(screen, GOLD, (x - 13, y - 8), 6, 3)
+    pygame.draw.circle(screen, GOLD, (x + 13, y - 8), 6, 3)
+    pygame.draw.rect(screen, GOLD, (x - 3, y + 2, 6, 7))
+    pygame.draw.rect(screen, DARK_GOLD, (x - 11, y + 9, 22, 6), border_radius=2)
+    pygame.draw.line(screen, (255, 240, 180), (x - 8, y - 11), (x - 5, y - 3), 2)
+
+def draw_best_card(screen, font, center_x, top, best):
+    # Small raised card on the start menu that shows the best score.
+    card = pygame.Rect(center_x - 120, top, 240, 64)
+    draw_3d_panel(screen, card, GOLD)
+    draw_trophy(screen, (card.left + 38, card.centery))
+    draw_3d_text(screen, f"BEST  {best}", font, GOLD, DARK_GOLD,
+                 (card.centerx + 20, card.centery), depth=3)
+
+def draw_end_screen(screen, title_font, font, help_font, best, new_best):
+    # Raised 3D card on top of the board for "You Win!" or "Game Over".
+    center_x = StartX + Width * Tzoom // 2
+    center_y = StartY + Height * Tzoom // 2
+    card = pygame.Rect(0, 0, 236, 220)
+    card.center = (center_x, center_y)
+    won = Game.state == "won"
+    draw_3d_panel(screen, card, GOLD if won else (200, 60, 60))
+
+    if won:
+        draw_3d_text(screen, "You Win!", title_font, GOLD, DARK_GOLD, (center_x, card.top + 38))
+    else:
+        draw_3d_text(screen, "Game Over", title_font, (255, 90, 90), (90, 20, 20), (center_x, card.top + 38))
+
+    score_text = font.render(f"Score: {Game.score}", True, WHITE)
+    screen.blit(score_text, score_text.get_rect(center=(center_x, card.top + 86)))
+    best_text = font.render(f"Best: {best}", True, GOLD)
+    screen.blit(best_text, best_text.get_rect(center=(center_x, card.top + 116)))
+
+    if new_best:
+        # Gold text that softly pulses brighter and darker.
+        glow = (math.sin(pygame.time.get_ticks() / 150) + 1) / 2
+        pulse = (255, int(170 + 70 * glow), int(40 + 80 * glow))
+        draw_trophy(screen, (card.left + 42, card.top + 152))
+        draw_3d_text(screen, "NEW BEST!", font, pulse, DARK_GOLD,
+                     (center_x + 14, card.top + 152), depth=3)
+
+    prompt = help_font.render("R: restart    Esc / Q: quit", True, (200, 200, 200))
+    screen.blit(prompt, prompt.get_rect(center=(center_x, card.bottom - 24)))
+
 def draw_menu_button(screen, rect, label, font, hovered):
     fill = (65, 65, 65) if hovered else (35, 35, 35)
     border = RAINBOW[1] if hovered else WHITE
@@ -331,7 +411,14 @@ def initialize(height, width):
     # code smell - why another initializion in the initalize() function?
     init_board()
 
-def main():
+def main(high_score=None):
+    # The high score is passed in (dependency injection), so tests can give
+    # their own. When the game runs normally, it uses the real file.
+    if high_score is None:
+        high_score = HighScore(HIGH_SCORE_FILE)
+    score_saved = False
+    new_best = False
+
     # Pygame related init
     pygame.init()
     screen = pygame.display.set_mode(size)
@@ -346,6 +433,7 @@ def main():
     help_font = pygame.font.SysFont('Calibri', 20)
     title_font = pygame.font.SysFont('Calibri', 58, True)
     button_font = pygame.font.SysFont('Calibri', 30, True)
+    end_title_font = pygame.font.SysFont('Calibri', 40, True)
 
     center_x = size[0] // 2
     start_button = pygame.Rect(center_x - 120, 330, 240, 58)
@@ -390,6 +478,8 @@ def main():
                     make_figure(3, 0)
                     fall_timer = 0
                     move_timer = 0
+                    score_saved = False
+                    new_best = False
                 elif event.key == pygame.K_p and Game.state in ("start", "paused"):
                     Game.toggle_pause()
                     play_sound(PauseSound)
@@ -412,6 +502,11 @@ def main():
         if done:
             break
 
+        # When the game ends, check the high score one time.
+        if Game.state in ("gameover", "won") and not score_saved:
+            new_best = high_score.submit(Game.score)
+            score_saved = True
+
         if Game.state in ("menu", "settings"):
             screen.fill(BLACK)
             title = title_font.render(
@@ -431,6 +526,7 @@ def main():
                                  start_button.collidepoint(mouse_position))
                 draw_menu_button(screen, settings_button, "Settings", button_font,
                                  settings_button.collidepoint(mouse_position))
+                draw_best_card(screen, button_font, center_x, 500, high_score.best)
             else:
                 sound_label = (
                     "Sound: ON" if Game.sound_on else "Sound: OFF"
@@ -499,13 +595,7 @@ def main():
             screen.blit(title, title_rect)
             screen.blit(prompt, prompt_rect)
         elif Game.state != "start":
-            message = "You Win!" if Game.state == "won" else "Game Over"
-            title = font.render(message, True, WHITE)
-            prompt = help_font.render("R: restart    Esc / Q: quit", True, WHITE)
-            title_rect = title.get_rect(center=(StartX + Width * Tzoom // 2, StartY + Height * Tzoom // 2 - 20))
-            prompt_rect = prompt.get_rect(center=(StartX + Width * Tzoom // 2, StartY + Height * Tzoom // 2 + 20))
-            screen.blit(title, title_rect)
-            screen.blit(prompt, prompt_rect)
+            draw_end_screen(screen, end_title_font, font, help_font, high_score.best, new_best)
 
         # refresh the screen
         pygame.display.flip()

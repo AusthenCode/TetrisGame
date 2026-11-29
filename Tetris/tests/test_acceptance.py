@@ -4,6 +4,7 @@ Each test runs the real game loop (main) and plays it like a player would,
 by sending key presses and mouse clicks. No game window is opened.
 """
 import os
+import tempfile
 import unittest
 
 # Run pygame without opening a window or using the speakers.
@@ -12,6 +13,7 @@ os.environ["SDL_AUDIODRIVER"] = "dummy"
 
 import pygame
 import tetris2_run as game
+from high_score import HighScore
 
 # Centers of the menu buttons (same sizes and places as in main()).
 SETTINGS_BUTTON = (380, 439)
@@ -35,8 +37,9 @@ def click(position):
     return pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=position)
 
 
-def play(script):
-    """Run the game loop. script maps a frame number to an event to send.
+def play(script, high_score=None):
+    """Run the game loop. script maps a frame number to an event to send,
+    or to a function to call at that frame.
 
     Returns a list with what the game looked like at the start of each frame:
     (state, sound_on, score, piece_row).
@@ -51,15 +54,23 @@ def play(script):
         snapshots.append((game.Game.state, game.Game.sound_on,
                           game.Game.score, game.ShiftY))
         events = real_get()
-        if frame[0] in script:
-            events.append(script[frame[0]])
+        step = script.get(frame[0])
+        if callable(step):
+            step()
+        elif step is not None:
+            events.append(step)
         return events
 
+    # Use a temporary high score file, so the real one is never touched.
+    folder = tempfile.TemporaryDirectory()
+    if high_score is None:
+        high_score = HighScore(os.path.join(folder.name, "high_score.txt"))
     pygame.event.get = scripted_get
     try:
-        game.main()
+        game.main(high_score)
     finally:
         pygame.event.get = real_get
+        folder.cleanup()
     return snapshots
 
 
@@ -129,6 +140,21 @@ class TestUserStories(unittest.TestCase):
         self.assertFalse(frames[9][1])
         # The pause sound did not play because the game was muted.
         self.assertEqual(game.PauseSound.times_played, 0)
+
+    def test_best_score_is_saved_when_the_game_ends(self):
+        # Story: As a player, my best score is remembered after the game ends.
+        folder = tempfile.TemporaryDirectory()
+        path = os.path.join(folder.name, "high_score.txt")
+
+        def lose_with_nine_points():
+            game.Game.add_cleared_lines(3)
+            game.Game.set_state("gameover")
+
+        play({2: key(pygame.K_RETURN), 4: lose_with_nine_points,
+              8: key(pygame.K_q)}, HighScore(path))
+        # A new HighScore reads the file again, like opening the game later.
+        self.assertEqual(HighScore(path).best, 9)
+        folder.cleanup()
 
     def test_q_quits_the_game(self):
         # Story: As a player, I can quit at any time with Q.
