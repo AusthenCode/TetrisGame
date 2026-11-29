@@ -6,7 +6,8 @@ It does not import pygame, so it can be unit tested without a window.
 
 MAX_LEVEL = 3
 LINES_PER_LEVEL = 5
-VALID_STATES = ("start", "paused", "gameover", "won")
+# "menu" and "settings" are the start menu screens; "start" is active play.
+VALID_STATES = ("menu", "settings", "start", "paused", "gameover", "won")
 
 
 class GameState:
@@ -66,4 +67,3 @@ class GameState:
         self._level = min(self._lines // LINES_PER_LEVEL + 1, MAX_LEVEL)
         if self._lines >= MAX_LEVEL * LINES_PER_LEVEL:
             self._state = "won"
-            

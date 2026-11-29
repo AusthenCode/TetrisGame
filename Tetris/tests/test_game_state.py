@@ -75,7 +75,17 @@ class TestGameState(unittest.TestCase):
     def test_can_start_with_sound_off(self):
         self.assertFalse(GameState(sound_on=False).sound_on)
 
+    def test_menu_and_settings_are_valid_states(self):
+        self.gs.set_state("menu")
+        self.assertEqual(self.gs.state, "menu")
+        self.gs.set_state("settings")
+        self.assertEqual(self.gs.state, "settings")
+
+    def test_pause_does_nothing_on_menu(self):
+        self.gs.set_state("menu")
+        self.gs.toggle_pause()
+        self.assertEqual(self.gs.state, "menu")
+
 
 if __name__ == "__main__":
     unittest.main()
-    

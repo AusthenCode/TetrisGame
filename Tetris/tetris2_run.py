@@ -17,6 +17,9 @@ except Exception:
     ClearSound = None
     PauseSound = None
 
+# True only if both sounds loaded. Used by the M key and the Settings screen.
+SoundReady = ClearSound is not None and PauseSound is not None
+
 def play_sound(sound):
     # Small helper so every place that wants to play
     # goes through one safe spot instead of repeating the check.
@@ -236,6 +239,14 @@ def draw_next_piece(screen, image, color, left, top, zoom):
     figure_x = box.x + padding - min_column * zoom
     figure_y = box.y + padding - min_row * zoom
     draw_figure(screen, image, figure_x, figure_y, 0, 0, zoom, color)
+
+def draw_menu_button(screen, rect, label, font, hovered):
+    fill = (65, 65, 65) if hovered else (35, 35, 35)
+    border = RAINBOW[1] if hovered else WHITE
+    pygame.draw.rect(screen, fill, rect, border_radius=8)
+    pygame.draw.rect(screen, border, rect, 2, border_radius=8)
+    text = font.render(label, True, WHITE)
+    screen.blit(text, text.get_rect(center=rect.center))
             
 def initialize(height, width):
     global Height, Width, Field, NextType, NextColor
@@ -262,20 +273,47 @@ def main():
     move_timer = 0
     font = pygame.font.SysFont('Calibri', 23, True, False)
     help_font = pygame.font.SysFont('Calibri', 20)
+    title_font = pygame.font.SysFont('Calibri', 58, True)
+    button_font = pygame.font.SysFont('Calibri', 30, True)
+
+    center_x = size[0] // 2
+    start_button = pygame.Rect(center_x - 120, 330, 240, 58)
+    settings_button = pygame.Rect(center_x - 120, 410, 240, 58)
+    sound_button = pygame.Rect(center_x - 150, 300, 300, 58)
+    back_button = pygame.Rect(center_x - 120, 390, 240, 58)
 
     initialize(20, 10)
     make_figure(3, 0)
+    # The game opens on the start menu. Restart (R) goes straight to play.
+    Game.set_state("menu")
     done = False
     while not done:
         elapsed = clock.tick(fps)
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 done = True
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if Game.state == "menu":
+                    if start_button.collidepoint(event.pos):
+                        Game.set_state("start")
+                        fall_timer = 0
+                        move_timer = 0
+                    elif settings_button.collidepoint(event.pos):
+                        Game.set_state("settings")
+                elif Game.state == "settings":
+                    if sound_button.collidepoint(event.pos) and SoundReady:
+                        Game.toggle_sound()
+                    elif back_button.collidepoint(event.pos):
+                        Game.set_state("menu")
             if event.type == pygame.KEYDOWN:
-
-                # Added: Quit any time; restart after winning or losing
-                if event.key in (pygame.K_ESCAPE, pygame.K_q):
+                if Game.state == "settings" and event.key == pygame.K_ESCAPE:
+                    Game.set_state("menu")
+                elif event.key in (pygame.K_ESCAPE, pygame.K_q):
                     done = True
+                elif Game.state == "menu" and event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                    Game.set_state("start")
+                    fall_timer = 0
+                    move_timer = 0
                 elif event.key == pygame.K_r and Game.state in ("gameover", "won", "paused"):
                     initialize(20, 10)
                     make_figure(3, 0)
@@ -284,7 +322,7 @@ def main():
                 elif event.key == pygame.K_p and Game.state in ("start", "paused"):
                     Game.toggle_pause()
                     play_sound(PauseSound)
-                elif event.key == pygame.K_m:
+                elif event.key == pygame.K_m and SoundReady:
                     Game.toggle_sound()
                 elif Game.state == "start":
                     if event.key == pygame.K_UP:
@@ -300,6 +338,37 @@ def main():
                         fall_timer = 0
         if done:
             break
+
+        if Game.state in ("menu", "settings"):
+            screen.fill(BLACK)
+            title = title_font.render(
+                "Tetris, the GAME" if Game.state == "menu" else "Settings",
+                True,
+                WHITE,
+            )
+            screen.blit(title, title.get_rect(center=(center_x, 190)))
+            for index, color in enumerate(RAINBOW):
+                left = center_x - 170 + index * 340 // len(RAINBOW)
+                right = center_x - 170 + (index + 1) * 340 // len(RAINBOW)
+                pygame.draw.line(screen, color, (left, 245), (right, 245), 5)
+
+            mouse_position = pygame.mouse.get_pos()
+            if Game.state == "menu":
+                draw_menu_button(screen, start_button, "Start", button_font,
+                                 start_button.collidepoint(mouse_position))
+                draw_menu_button(screen, settings_button, "Settings", button_font,
+                                 settings_button.collidepoint(mouse_position))
+            else:
+                sound_label = (
+                    "Sound: ON" if Game.sound_on else "Sound: OFF"
+                ) if SoundReady else "Sound: unavailable"
+                draw_menu_button(screen, sound_button, sound_label, button_font,
+                                 SoundReady and sound_button.collidepoint(mouse_position))
+                draw_menu_button(screen, back_button, "Back", button_font,
+                                 back_button.collidepoint(mouse_position))
+
+            pygame.display.flip()
+            continue
 
         if Game.state == "start":
             # Added: Hold left/ right to repeat, with a short initial delay.
