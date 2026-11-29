@@ -89,6 +89,12 @@ Score = 0
 Level = 1
 Lines = 0
 
+
+# Basil: ghost piece and power-ups
+POWER_UP_POINTS = 4
+PowerUpReadyAt = POWER_UP_POINTS
+PowerUpFlash = (0, (), WHITE)
+
 # code smell - global variable access, refactor to use
 # parameters (if you use a function) or class fields (if you use a class)
 def make_figure(x, y):
@@ -115,6 +121,42 @@ def intersects(image):
                    Field[i + ShiftY][j + ShiftX] > 0:
                        intersection = True
     return intersection
+
+
+def landing_y(image):
+    y = ShiftY
+    cells = [divmod(position, 4) for position in image]
+    while all(row + y + 1 < Height and Field[row + y + 1][column + ShiftX] == 0
+              for row, column in cells):
+        y += 1
+    return y
+
+
+def use_power_up(key):
+    global PowerUpReadyAt, PowerUpFlash
+    if Score < PowerUpReadyAt:
+        return
+
+    image = Figures[Type][Rotation]
+    row, column = divmod(max(image), 4)
+    row += landing_y(image)
+    column += ShiftX
+
+    if key == pygame.K_1:
+        cells = [(y, x)
+                 for y in range(max(0, row - 1), min(Height, row + 2))
+                 for x in range(max(0, column - 1), min(Width, column + 2))]
+        color = (255, 160, 60)
+    else:
+        cells = [(y, column) for y in range(Height)]
+        color = (70, 220, 255)
+
+    if not any(Field[y][x] for y, x in cells):
+        return
+    for y, x in cells:
+        Field[y][x] = 0
+    PowerUpReadyAt = Score + POWER_UP_POINTS
+    PowerUpFlash = (pygame.time.get_ticks() + 350, cells, color)
 
 def break_lines():
     global Field, Score, Lines, Level, State
@@ -219,6 +261,33 @@ def draw_figure(screen, image, x, y, shift_x, shift_y, zoom, color):
                                   y + zoom * (i + shift_y) + 1,
                                   zoom - 2, zoom - 2])
 
+
+def draw_ghost(screen, image):
+    y = landing_y(image)
+    if y == ShiftY:
+        return
+    for position in image:
+        row, column = divmod(position, 4)
+        pygame.draw.rect(screen, (195, 205, 220),
+                         (StartX + (column + ShiftX) * Tzoom + 4,
+                          StartY + (row + y) * Tzoom + 4,
+                          Tzoom - 8, Tzoom - 8), 2)
+
+
+def draw_power_ups(screen, font):
+    points_left = PowerUpReadyAt - Score
+    status = f"Power-ups: {points_left} pts to charge" if points_left > 0 else "Power-ups: Ready!"
+    screen.blit(font.render(status, True, WHITE), (350, 480))
+    screen.blit(font.render("1: Explosion    2: Laser", True, WHITE), (350, 505))
+    screen.blit(font.render("Aim with the ghost's lowest right block", True, WHITE), (350, 530))
+
+    ends_at, cells, color = PowerUpFlash
+    if pygame.time.get_ticks() < ends_at:
+        for row, column in cells:
+            pygame.draw.rect(screen, color,
+                             (StartX + column * Tzoom + 2, StartY + row * Tzoom + 2,
+                              Tzoom - 4, Tzoom - 4), 3)
+
 def draw_next_piece(screen, image, color, left, top, zoom):
     rows = [position // 4 for position in image]
     columns = [position % 4 for position in image]
@@ -238,6 +307,9 @@ def draw_next_piece(screen, image, color, left, top, zoom):
             
 def initialize(height, width):
     global Height, Width, Field, State, Score, Lines, Level, NextType, NextColor
+    global PowerUpReadyAt, PowerUpFlash
+    PowerUpReadyAt = POWER_UP_POINTS
+    PowerUpFlash = (0, (), WHITE)
     Height = height
     Width = width
     Field = []
@@ -291,6 +363,8 @@ def main():
                     global SoundOn
                     SoundOn = not SoundOn 
                 elif State == "start":
+                    if event.key in (pygame.K_1, pygame.K_2):
+                        use_power_up(event.key)
                     if event.key == pygame.K_UP:
                         rotate()
                     if event.key == pygame.K_LEFT:
@@ -325,6 +399,7 @@ def main():
         draw_board(screen = screen, x = StartX, y = StartY, zoom = Tzoom)
         
         if State == "start":
+            draw_ghost(screen, Figures[Type][Rotation])
             draw_figure(screen = screen, image = Figures[Type][Rotation], x = StartX, y = StartY, shift_x = ShiftX, shift_y = ShiftY, zoom = Tzoom, color = Color)
 
         # Show the score above the board and keep controls in a side panel.
@@ -348,6 +423,8 @@ def main():
         )
         for i, instruction in enumerate(instructions):
             screen.blit(help_font.render(instruction, True, WHITE), [375, 235 + i * 31])
+
+        draw_power_ups(screen, help_font)
 
         # CHANGED: Both endings stop play and offer a simple restart.
         if State == "paused":
