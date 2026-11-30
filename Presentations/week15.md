@@ -48,9 +48,15 @@ Team TBD/Hey Dude is completing the final Sprint 2 implementation and preparing 
 
 ---
 
-## Setting Menu
+## High Score
 
-<img src="../pics/settings-menu.png" alt="Tetris setting menu" width="600">
+<img src="../pics/trophy.webp" alt="Trophy for high score" width="600">
+
+---
+
+## High-Score Tab
+
+<img src="../pics/Best.webp" alt="Trophy for high score" width="600">
 
 ---
 
@@ -69,6 +75,11 @@ Team TBD/Hey Dude is completing the final Sprint 2 implementation and preparing 
 
 ---
 
+## Setting Menu
+
+<img src="../pics/settings-menu.png" alt="Tetris setting menu" width="600">
+
+---
 
 ## Total Planned Features
 
