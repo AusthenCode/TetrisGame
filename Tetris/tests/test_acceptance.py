@@ -6,6 +6,9 @@ by sending key presses and mouse clicks. No game window is opened.
 import os
 import tempfile
 import unittest
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Run pygame without opening a window or using the speakers.
 os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -160,6 +163,16 @@ class TestUserStories(unittest.TestCase):
         # Story: As a player, I can quit at any time with Q.
         frames = play({2: key(pygame.K_q)})
         self.assertEqual(len(frames), 2)
+
+    def test_settings_escape_returns_to_menu(self):
+        # Story: As a player, Escape closes Settings and returns to the menu.
+        frames = play({
+            2: click(SETTINGS_BUTTON),
+            4: key(pygame.K_ESCAPE),
+            6: key(pygame.K_q),
+        })
+        self.assertEqual(frames[2][0], "settings")
+        self.assertEqual(frames[4][0], "menu")
 
 
 if __name__ == "__main__":

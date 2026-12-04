@@ -5,6 +5,9 @@ with the real GameState object. No game window is opened.
 """
 import os
 import unittest
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Run pygame without opening a window or using the speakers.
 os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -85,6 +88,39 @@ class TestGameAndGameStateTogether(unittest.TestCase):
     def test_missing_sound_does_not_crash(self):
         # This is the bug we fixed: a sound that failed to load is None.
         game.play_sound(None)
+
+    def test_power_up_is_locked_until_ready(self):
+        game.Field[19][5] = 1
+        game.PowerUpReadyAt = 4
+        game.Game.reset()
+        game.use_power_up(game.pygame.K_1)
+        self.assertEqual(game.Field[19][5], 1)
+        self.assertEqual(game.PowerUpReadyAt, 4)
+
+    def test_explosion_power_up_clears_the_landing_area(self):
+        game.Game.add_cleared_lines(4)
+        game.PowerUpReadyAt = 4
+        game.ShiftX = 3
+        game.ShiftY = 16
+        game.Field[19][5] = 1
+        game.use_power_up(game.pygame.K_1)
+        self.assertEqual(game.Field[19][5], 0)
+        self.assertEqual(game.PowerUpReadyAt, 20)
+
+    def test_laser_power_up_clears_one_column(self):
+        game.Game.add_cleared_lines(4)
+        game.PowerUpReadyAt = 4
+        game.ShiftX = 5
+        game.ShiftY = 0
+        image = game.Figures[game.Type][game.Rotation]
+        _, target_column = divmod(max(image), 4)
+        target_column += game.ShiftX
+        game.Field[3][target_column] = 1
+        game.Field[4][target_column] = 1
+        game.Field[4][target_column - 1] = 1
+        game.use_power_up(game.pygame.K_2)
+        self.assertFalse(any(game.Field[row][target_column] for row in range(game.Height)))
+        self.assertEqual(game.Field[4][target_column - 1], 1)
 
 
 if __name__ == "__main__":
