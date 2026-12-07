@@ -4,9 +4,11 @@ Tetris, the game
 
 ---
 
-## Team Goal
+## Schedule 
 
-Team TBD/Hey Dude is completing the final Sprint 2 implementation and preparing the Tetris project for final evaluation. The team is ensuring that gameplay, menus, powerups, global systems, and UI elements work together as a polished and cohesive player experience.
+- Our schedule went as smooth as it possibly could
+- Everything was on time, no pushbacks
+- Not to plan:  Planned meetings
 
 ---
 
@@ -15,6 +17,18 @@ Team TBD/Hey Dude is completing the final Sprint 2 implementation and preparing 
 - Completed the remaining Sprint 2 gameplay and presentation work
 - Verified the final integration of menus, gameplay, and system state
 - Completed final polish and prepared the prototype for submission and review
+
+---
+
+## Retrospective: S1P vs. S2P
+
+- **Team Goal:** Sprint 1 focused on a small, complete MVP; Sprint 2 focused on expanding the game with levels, power-ups, polished menus, sound, and integrated systems.
+- **Objective:** Sprint 1 established the core gameplay loop and win/game-over behavior; Sprint 2 expanded and finalized the game around that loop.
+- **Scope:** Sprint 1 delivered the essential must-have mechanics; Sprint 2 added ghost pieces, power-ups, high scores, difficulty progression, and final UI polish.
+- **Team Contributions:** Sprint 1 split work among UI and next-piece preview, audio and pause controls, and level and control improvements; Sprint 2 shifted toward menu and settings, global state and high scores, and power-ups and ghost-piece gameplay.
+- **Code Totals:** Sprint 1 contained approximately 1,600 lines of code; Sprint 2 added 1,910 lines, for a combined implementation of approximately 3,510 lines.
+- **What We Did:** Sprint 1 prioritized required gameplay and complete MVP play sessions; Sprint 2 prioritized feature expansion, integration, visual, and system polish.
+- **Completion:** Both sprints met 100% of their planned features and requirements: 9/9 requirements in Sprint 1 and 18/18 requirements across Sprint 2.
 
 ---
 
@@ -115,3 +129,9 @@ Team TBD/Hey Dude is completing the final Sprint 2 implementation and preparing 
 - Percentage: 100%
 - Planned requirements: 18/18
 - Percentage: 100%
+
+## Gameplay
+
+<a href="https://youtu.be/AfAVI2FLV2c" target="_blank">Watch the Gameplay demonstration on YouTube</a>
+
+---
